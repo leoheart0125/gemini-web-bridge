@@ -13,37 +13,40 @@
       'textarea[aria-label*="Gemini" i]'
     ],
     sendButton: [
+      'button:has(mat-icon[fonticon="arrow_upward"])',
+      'button:has(mat-icon[data-mat-icon-name="arrow_upward"])',
+      'button[data-test-id="send-button"]',
+      'button.send-button',
       'button[aria-label*="Send message" i]',
       'button[aria-label*="傳送" i]',
       'button[aria-label*="發送" i]',
-      'button[aria-label*="Send" i]:not([aria-label*="feedback" i])',
-      'button[data-test-id="send-button"]',
-      'button.send-button'
+      'button[aria-label*="Send" i]:not([aria-label*="feedback" i])'
     ],
     stopButton: [
+      'button:has(mat-icon[fonticon="stop"])',
+      'button:has(mat-icon[data-mat-icon-name="stop"])',
+      'button[data-test-id="stop-button"]',
+      'button.stop-button',
       'button[aria-label*="Stop generating" i]',
       'button[aria-label*="Stop response" i]',
       'button[aria-label*="停止生成" i]',
-      'button[aria-label*="停止" i]',
-      'button[data-test-id="stop-button"]',
-      'button.stop-button'
+      'button[aria-label*="停止" i]'
     ],
     newChatButton: [
-      'a[aria-label="新對話"]',
       'a[data-test-id="side-nav-sparkle-button"]',
+      '[data-test-id="new-chat-button"]',
       'button[aria-label*="New chat" i]',
       'a[aria-label*="New chat" i]',
       'button[aria-label*="新對話" i]',
       'a[aria-label*="新對話" i]',
-      'button[aria-label*="發起新對話" i]',
-      '[data-test-id="new-chat-button"]'
+      'button[aria-label*="發起新對話" i]'
     ],
     modelPickerTrigger: [
-      '[data-test-id="bard-mode-menu-button"] button',
-      'button[aria-label*="模式挑選器"]',
-      'button[aria-label*="mode picker" i]',
       'button[data-test-id="bard-mode-menu-button"]',
+      '[data-test-id="bard-mode-menu-button"] button',
       'bard-mode-switcher button',
+      'button[aria-label*="mode picker" i]',
+      'button[aria-label*="模式挑選器"]',
       'button[aria-label*="Switch model" i]',
       'button[aria-label*="切換模型" i]',
       'button[aria-label*="model" i]',
@@ -62,17 +65,21 @@
       '.cdk-overlay-pane button'
     ],
     toolsMenuTrigger: [
-      'button[aria-label*="上傳與工具"]',
+      'button[aria-haspopup="menu"]:has(mat-icon[fonticon="plus"])',
+      'button[aria-haspopup="menu"]:has(mat-icon[data-mat-icon-name="plus"])',
+      'toolbox-drawer button',
       'button[aria-label*="Upload and tools" i]',
+      'button[aria-label*="上傳與工具"]',
       'button[aria-label*="Tools" i]',
-      'button[aria-label*="工具" i]',
-      'toolbox-drawer button'
+      'button[aria-label*="工具" i]'
     ],
     topModeButtons: [
       'chat-spark-toggle gem-segmented-button button',
       'gem-segmented-button-row gem-segmented-button button'
     ],
     thinkingLevelTrigger: [
+      'gem-menu[data-visible="true"] gem-menu-item[role="menuitem"][aria-haspopup="true"]',
+      'gem-menu-item[role="menuitem"][aria-haspopup="true"]',
       'gem-menu-item.expandable'
     ],
     thinkingLevelItems: [
@@ -150,6 +157,7 @@
       'message-actions',
       '[data-test-id="message-actions"]',
       '.sr-only',
+      '.cdk-visually-hidden',
       '[aria-hidden="true"]',
       'svg',
       'mat-icon'
@@ -157,14 +165,14 @@
   };
 
   const MODEL_KEYWORD_MAP = [
-    { canonical: "auto", keywords: ["auto", "自動"] },
-    { canonical: "hydrogen", keywords: ["hydrogen", "4 hydrogen", "全天候貼心協助"] },
-    { canonical: "neon", keywords: ["neon", "4 neon", "深入分析"] },
-    { canonical: "carbon", keywords: ["carbon", "4 carbon", "程式編寫與複雜任務"] },
-    { canonical: "flash", keywords: ["flash", "快速", "2.0 flash", "2.5 flash", "3.0 flash"] },
-    { canonical: "pro", keywords: ["pro", "進階", "2.5 pro", "1.5 pro"] },
-    { canonical: "thinking", keywords: ["thinking", "思考型", "思考", "reasoning", "推理"] },
-    { canonical: "deep_research", keywords: ["deep research", "深度研究"] }
+    { canonical: "auto", modeIds: ["8c46e95b1a07cecc"], keywords: ["auto", "自動"] },
+    { canonical: "hydrogen", modeIds: ["56fdd199312815e2"], keywords: ["hydrogen", "4 hydrogen", "全天候貼心協助"] },
+    { canonical: "neon", modeIds: ["e6fa609c3fa255c0"], keywords: ["neon", "4 neon", "深入分析"] },
+    { canonical: "carbon", modeIds: ["upsell_MODE_CATEGORY_ULTRA"], keywords: ["carbon", "4 carbon", "程式編寫與複雜任務"] },
+    { canonical: "flash", modeIds: [], keywords: ["flash", "快速", "2.0 flash", "2.5 flash", "3.0 flash"] },
+    { canonical: "pro", modeIds: [], keywords: ["pro", "進階", "2.5 pro", "1.5 pro"] },
+    { canonical: "thinking", modeIds: [], keywords: ["thinking", "思考型", "思考", "reasoning", "推理"] },
+    { canonical: "deep_research", modeIds: [], keywords: ["deep research", "深度研究"] }
   ];
 
   const TOP_MODE_MAP = {
@@ -196,7 +204,7 @@
       keywords: ["搜尋 google", "google search", "search google"]
     },
     create_image: {
-      fonticons: ["image", "palette"],
+      fonticons: ["image_create", "image", "palette"],
       keywords: ["建立圖像", "create image", "generate image"]
     },
     create_video: {
@@ -204,7 +212,7 @@
       keywords: ["建立影片", "create video", "generate video"]
     },
     create_music: {
-      fonticons: ["music_note", "audio_spark"],
+      fonticons: ["music", "music_note", "audio_spark"],
       keywords: ["創作音樂", "create music"]
     }
   };
@@ -481,6 +489,93 @@
     return null;
   }
 
+  function isModelMenuItemLocked(item) {
+    if (!item) return false;
+    return Boolean(item.querySelector('mat-icon[fonticon="lock"], mat-icon[data-mat-icon-name="lock"]'));
+  }
+
+  function matchModelMenuItem(items, rawModel) {
+    const canonical = resolveCanonicalModel(rawModel);
+    const entry = MODEL_KEYWORD_MAP.find((e) => e.canonical === canonical);
+
+    // 1. Locale-agnostic match by data-mode-id or data-test-id="bard-mode-option-<id>".
+    if (entry && entry.modeIds && entry.modeIds.length > 0) {
+      const byModeId = items.find((item) => {
+        const modeId = item.getAttribute("data-mode-id") || "";
+        const testId = item.getAttribute("data-test-id") || "";
+        return entry.modeIds.some(
+          (id) => modeId === id || testId === `bard-mode-option-${id}`
+        );
+      });
+      if (byModeId) {
+        return byModeId;
+      }
+    }
+
+    // 2. Fallback to model keyword / proper noun matching (Hydrogen, Neon, Carbon, Flash, Pro, etc.).
+    const keywords = expandKeywordsForQuery(rawModel);
+    const byKeyword = items.find((item) => matchesModelKeywords(item.textContent, keywords));
+    if (byKeyword) {
+      return byKeyword;
+    }
+
+    // 3. Locale-agnostic positional fallback for "auto" (first mode option when not Hydrogen/Neon/Carbon).
+    if (canonical === "auto" && items.length >= 2) {
+      const first = items[0];
+      if (
+        first &&
+        first.hasAttribute("data-mode-id") &&
+        !matchesModelKeywords(first.textContent, ["hydrogen", "neon", "carbon"])
+      ) {
+        return first;
+      }
+    }
+
+    return null;
+  }
+
+  function matchThinkingLevelItem(levelItems, thinkingLevelKey, levelKeywords) {
+    const normalizedKeywords = levelKeywords.map((kw) => kw.trim().toLowerCase()).filter(Boolean);
+
+    // Pass 1: exact match against the primary .label element.
+    const byLabel = levelItems.find((item) => {
+      const labelEl = item.querySelector(".label");
+      const label = (labelEl ? labelEl.textContent : "").trim().toLowerCase();
+      return Boolean(label && normalizedKeywords.includes(label));
+    });
+    if (byLabel) {
+      return byLabel;
+    }
+
+    // Pass 2: exact match against the first whitespace-delimited token of textContent.
+    const byFirstToken = levelItems.find((item) => {
+      const firstToken = (item.textContent || "").trim().toLowerCase().split(/\s+/)[0] || "";
+      return Boolean(firstToken && normalizedKeywords.includes(firstToken));
+    });
+    if (byFirstToken) {
+      return byFirstToken;
+    }
+
+    // Pass 3: substring match only on multi-char keywords to avoid single-CJK collisions (e.g. "高" in "快速高效").
+    const multiCharKeywords = normalizedKeywords.filter((kw) => kw.length >= 2);
+    if (multiCharKeywords.length > 0) {
+      const byMultiChar = levelItems.find((item) => matchesModelKeywords(item.textContent, multiCharKeywords));
+      if (byMultiChar) {
+        return byMultiChar;
+      }
+    }
+
+    // Pass 4: locale-agnostic positional fallback for the 3-item thinking submenu (low=0, medium=1, high=2).
+    if (levelItems.length === 3) {
+      const posMap = { low: 0, medium: 1, high: 2 };
+      if (Object.prototype.hasOwnProperty.call(posMap, thinkingLevelKey)) {
+        return levelItems[posMap[thinkingLevelKey]];
+      }
+    }
+
+    return null;
+  }
+
   async function selectThinkingLevelInOpenMenu(thinkingLevelKey, picker) {
     const levelKeywords = THINKING_LEVEL_MAP[thinkingLevelKey] || [thinkingLevelKey];
     let trigger = queryFirstVisible(SELECTORS.thinkingLevelTrigger);
@@ -492,13 +587,46 @@
       return { foundTrigger: false, error: null };
     }
 
+    const radioSelectors = ['gem-menu-item[role="menuitemradio"]', '[role="menuitemradio"]'];
+    const preClickRadios = new Set(queryAllCombined(radioSelectors).filter(isElementVisible));
+
     if (trigger.getAttribute("aria-expanded") !== "true") {
       trigger.click();
       await sleep(250);
     }
 
-    const levelItems = queryAllCombined(SELECTORS.thinkingLevelItems).filter(isElementVisible);
-    const matched = levelItems.find((item) => matchesModelKeywords(item.textContent, levelKeywords));
+    let levelItems = [];
+    const controlsId = trigger.getAttribute("aria-controls");
+    if (controlsId) {
+      const controlledMenu = document.getElementById(controlsId);
+      if (controlledMenu && isElementVisible(controlledMenu)) {
+        levelItems = queryAllCombined(radioSelectors, controlledMenu).filter(isElementVisible);
+      }
+    }
+    if (levelItems.length === 0) {
+      levelItems = queryAllCombined(SELECTORS.thinkingLevelItems).filter(isElementVisible);
+    }
+    if (levelItems.length === 0) {
+      levelItems = queryAllCombined(radioSelectors).filter(
+        (item) => isElementVisible(item) && !preClickRadios.has(item)
+      );
+    }
+    if (levelItems.length === 0) {
+      const parentMenu = trigger.closest('gem-menu[data-visible="true"], gem-menu, [role="menu"]');
+      const openMenus = queryAllCombined(['gem-menu[data-visible="true"]', '[role="menu"]']).filter(isElementVisible);
+      for (const menu of openMenus) {
+        if (parentMenu && (menu === parentMenu || menu.contains(trigger))) {
+          continue;
+        }
+        const candidates = queryAllCombined(radioSelectors, menu).filter(isElementVisible);
+        if (candidates.length > 0) {
+          levelItems = candidates;
+          break;
+        }
+      }
+    }
+
+    const matched = matchThinkingLevelItem(levelItems, thinkingLevelKey, levelKeywords);
     if (!matched) {
       await closeMenuIfOpen(picker);
       return {
@@ -552,8 +680,8 @@
         '[role="menuitem"][aria-haspopup="menu"]'
       ]).filter(isElementVisible);
       const moreToolsTrigger =
-        submenuTriggers.find((item) => matchesModelKeywords(item.textContent, ["更多工具", "more tools"])) ||
-        submenuTriggers[submenuTriggers.length - 1];
+        submenuTriggers[submenuTriggers.length - 1] ||
+        submenuTriggers.find((item) => matchesModelKeywords(item.textContent, ["更多工具", "more tools"]));
       if (moreToolsTrigger) {
         moreToolsTrigger.click();
         await sleep(300);
@@ -627,12 +755,19 @@
           await sleep(250);
           const items = queryAllCombined(SELECTORS.modelMenuItems)
             .filter((item) => isElementVisible(item) && !item.closest(".expand-content"));
-          const matched = items.find((item) => matchesModelKeywords(item.textContent, keywords));
+          const matched = matchModelMenuItem(items, rawModel);
           if (!matched) {
             await closeMenuIfOpen(picker);
             return {
               code: "MODEL_NOT_FOUND",
               message: `Requested model "${rawModel}" was not found in Gemini UI.`
+            };
+          }
+          if (isModelMenuItemLocked(matched)) {
+            await closeMenuIfOpen(picker);
+            return {
+              code: "MODEL_NOT_FOUND",
+              message: `Requested model "${rawModel}" is locked for this Gemini account.`
             };
           }
           if (matched.getAttribute("aria-checked") !== "true") {
