@@ -29,6 +29,8 @@
       'button.stop-button'
     ],
     newChatButton: [
+      'a[aria-label="新對話"]',
+      'a[data-test-id="side-nav-sparkle-button"]',
       'button[aria-label*="New chat" i]',
       'a[aria-label*="New chat" i]',
       'button[aria-label*="新對話" i]',
@@ -37,6 +39,9 @@
       '[data-test-id="new-chat-button"]'
     ],
     modelPickerTrigger: [
+      '[data-test-id="bard-mode-menu-button"] button',
+      'button[aria-label*="模式挑選器"]',
+      'button[aria-label*="mode picker" i]',
       'button[data-test-id="bard-mode-menu-button"]',
       'bard-mode-switcher button',
       'button[aria-label*="Switch model" i]',
@@ -45,6 +50,10 @@
       'button[aria-label*="模式" i]'
     ],
     modelMenuItems: [
+      'gem-menu-item[role="menuitemradio"]',
+      'gem-menu-item[role="menuitemcheckbox"]',
+      'gem-menu-item[role="menuitem"]',
+      '[role="menuitemcheckbox"]',
       '[role="menuitem"]',
       '[role="menuitemradio"]',
       '[role="option"]',
@@ -53,9 +62,26 @@
       '.cdk-overlay-pane button'
     ],
     toolsMenuTrigger: [
+      'button[aria-label*="上傳與工具"]',
+      'button[aria-label*="Upload and tools" i]',
       'button[aria-label*="Tools" i]',
       'button[aria-label*="工具" i]',
       'toolbox-drawer button'
+    ],
+    topModeButtons: [
+      'chat-spark-toggle gem-segmented-button button',
+      'gem-segmented-button-row gem-segmented-button button'
+    ],
+    thinkingLevelTrigger: [
+      'gem-menu-item.expandable'
+    ],
+    thinkingLevelItems: [
+      '.expand-content gem-menu-item[role="menuitemradio"]',
+      '.expand-content [role="menuitemradio"]'
+    ],
+    activeToolChips: [
+      'toolbox-drawer gem-attachment',
+      'gem-attachment[type="chip"]'
     ],
     modelTurn: [
       'model-response',
@@ -131,11 +157,57 @@
   };
 
   const MODEL_KEYWORD_MAP = [
+    { canonical: "auto", keywords: ["auto", "自動"] },
+    { canonical: "hydrogen", keywords: ["hydrogen", "4 hydrogen", "全天候貼心協助"] },
+    { canonical: "neon", keywords: ["neon", "4 neon", "深入分析"] },
+    { canonical: "carbon", keywords: ["carbon", "4 carbon", "程式編寫與複雜任務"] },
     { canonical: "flash", keywords: ["flash", "快速", "2.0 flash", "2.5 flash", "3.0 flash"] },
     { canonical: "pro", keywords: ["pro", "進階", "2.5 pro", "1.5 pro"] },
     { canonical: "thinking", keywords: ["thinking", "思考型", "思考", "reasoning", "推理"] },
     { canonical: "deep_research", keywords: ["deep research", "深度研究"] }
   ];
+
+  const TOP_MODE_MAP = {
+    chat: ["chat", "對話"],
+    task: ["task", "tasks", "任務"]
+  };
+
+  const THINKING_LEVEL_MAP = {
+    low: ["low", "低", "快速高效"],
+    medium: ["medium", "med", "中", "中等", "適中"],
+    high: ["high", "高", "詳盡"]
+  };
+
+  const TOOL_MAP = {
+    deep_research: {
+      fonticons: ["deep_research"],
+      keywords: ["deep research", "深度研究"]
+    },
+    guided_learning: {
+      fonticons: ["guided_learning"],
+      keywords: ["guided learning", "引導式學習"]
+    },
+    canvas: {
+      fonticons: ["canvas"],
+      keywords: ["canvas"]
+    },
+    google_search: {
+      fonticons: ["search", "google"],
+      keywords: ["搜尋 google", "google search", "search google"]
+    },
+    create_image: {
+      fonticons: ["image", "palette"],
+      keywords: ["建立圖像", "create image", "generate image"]
+    },
+    create_video: {
+      fonticons: ["movie", "videocam"],
+      keywords: ["建立影片", "create video", "generate video"]
+    },
+    create_music: {
+      fonticons: ["music_note", "audio_spark"],
+      keywords: ["創作音樂", "create music"]
+    }
+  };
 
   const TEXT_DEBOUNCE_MS = 1500;
   const PROGRESS_THROTTLE_MS = 3000;
@@ -294,63 +366,329 @@
     return keywords.some((kw) => norm.includes(kw));
   }
 
-  async function selectModelOrMode(requestedModel, mode) {
-    let targetQuery = typeof requestedModel === "string" ? requestedModel.trim() : "";
-    if (!targetQuery && mode === "deep_research") {
-      targetQuery = "deep_research";
-    } else if (!targetQuery && mode === "thinking") {
-      targetQuery = "thinking";
-    }
+  function normalizeOptionKey(raw) {
+    return (typeof raw === "string" ? raw : "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
+  }
 
-    if (!targetQuery || targetQuery === "default") {
-      return null;
-    }
-
-    const keywords = expandKeywordsForQuery(targetQuery);
-    const picker = queryFirstVisible(SELECTORS.modelPickerTrigger);
-
-    // If current picker label already matches the requested model, no switch needed.
-    if (picker && matchesModelKeywords(picker.textContent, keywords)) {
-      return null;
-    }
-
-    // Try opening model picker first.
-    if (picker) {
-      picker.click();
-      await sleep(250);
-      const items = queryAllCombined(SELECTORS.modelMenuItems).filter(isElementVisible);
-      const matched = items.find((item) => matchesModelKeywords(item.textContent, keywords));
-      if (matched) {
-        matched.click();
-        await sleep(250);
-        return null;
+  function resolveCanonicalModel(requested) {
+    const norm = (requested || "").trim().toLowerCase();
+    for (const entry of MODEL_KEYWORD_MAP) {
+      if (
+        entry.canonical === norm ||
+        entry.keywords.some((kw) => norm.includes(kw) || kw.includes(norm))
+      ) {
+        return entry.canonical;
       }
-      // Close menu before failing or trying tools drawer.
+    }
+    return norm;
+  }
+
+  function resolveThinkingLevelKey(raw) {
+    const norm = normalizeOptionKey(raw);
+    if (!norm) return "";
+    for (const [key, keywords] of Object.entries(THINKING_LEVEL_MAP)) {
+      if (key === norm || keywords.some((kw) => norm === kw || norm.includes(kw))) {
+        return key;
+      }
+    }
+    return norm;
+  }
+
+  function resolveToolSpec(raw) {
+    const key = normalizeOptionKey(raw);
+    if (!key) return null;
+    if (TOOL_MAP[key]) {
+      return { key, ...TOOL_MAP[key] };
+    }
+    for (const [mapKey, spec] of Object.entries(TOOL_MAP)) {
+      if (spec.keywords.some((kw) => key === normalizeOptionKey(kw) || key.includes(normalizeOptionKey(kw)))) {
+        return { key: mapKey, ...spec };
+      }
+    }
+    const rawLower = raw.trim().toLowerCase();
+    return { key, fonticons: [key], keywords: [rawLower] };
+  }
+
+  function isModelMenuOpen() {
+    return queryAllCombined([
+      'gem-menu[data-visible="true"] gem-menu-item[role="menuitemradio"]',
+      'gem-menu-item[role="menuitemradio"]',
+      '.cdk-overlay-pane [role="menuitemradio"]'
+    ]).some(isElementVisible);
+  }
+
+  async function closeMenuIfOpen(triggerBtn) {
+    const open =
+      queryFirstVisible('gem-menu[data-visible="true"]') ||
+      isModelMenuOpen();
+    if (!open) {
+      return;
+    }
+    if (triggerBtn && isElementVisible(triggerBtn)) {
+      triggerBtn.click();
+      await sleep(150);
+    }
+    if (queryFirstVisible('gem-menu[data-visible="true"]') || isModelMenuOpen()) {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await sleep(100);
     }
+  }
 
-    // Deep Research may live in the Tools menu in newer Gemini UIs.
-    if (targetQuery === "deep_research" || keywords.includes("deep research")) {
-      const toolsBtn = queryFirstVisible(SELECTORS.toolsMenuTrigger);
-      if (toolsBtn) {
-        toolsBtn.click();
-        await sleep(250);
-        const items = queryAllCombined(SELECTORS.modelMenuItems).filter(isElementVisible);
-        const matched = items.find((item) => matchesModelKeywords(item.textContent, keywords));
-        if (matched) {
-          matched.click();
-          await sleep(250);
-          return null;
+  function elementMatchesTool(el, toolSpec) {
+    if (!el) return false;
+    const iconEl = el.querySelector("mat-icon[fonticon], mat-icon[data-mat-icon-name]");
+    if (iconEl && toolSpec.fonticons && toolSpec.fonticons.length > 0) {
+      const fi = (iconEl.getAttribute("fonticon") || iconEl.getAttribute("data-mat-icon-name") || "").trim().toLowerCase();
+      if (fi && toolSpec.fonticons.includes(fi)) {
+        return true;
+      }
+    }
+    const candidate = `${el.textContent || ""} ${el.getAttribute("aria-label") || ""}`;
+    return matchesModelKeywords(candidate, toolSpec.keywords);
+  }
+
+  async function selectTopModeIfNeeded(targetTopMode, explicitTaskRequested) {
+    if (!targetTopMode) {
+      return null;
+    }
+    const keywords = TOP_MODE_MAP[targetTopMode];
+    if (!keywords) {
+      return null;
+    }
+    const buttons = queryAllCombined(SELECTORS.topModeButtons).filter(isElementVisible);
+    const matched = buttons.find((btn) => matchesModelKeywords(btn.textContent, keywords));
+    if (!matched) {
+      if (explicitTaskRequested) {
+        return {
+          code: "MODEL_NOT_FOUND",
+          message: `Requested mode "${targetTopMode}" was not found in Gemini UI.`
+        };
+      }
+      return null;
+    }
+    const segParent = matched.closest("gem-segmented-button");
+    const alreadySelected =
+      (segParent && segParent.classList.contains("gem-segmented-button-selected")) ||
+      matched.getAttribute("aria-pressed") === "true" ||
+      matched.getAttribute("aria-selected") === "true";
+    if (!alreadySelected) {
+      matched.click();
+      await sleep(300);
+    }
+    return null;
+  }
+
+  async function selectThinkingLevelInOpenMenu(thinkingLevelKey, picker) {
+    const levelKeywords = THINKING_LEVEL_MAP[thinkingLevelKey] || [thinkingLevelKey];
+    let trigger = queryFirstVisible(SELECTORS.thinkingLevelTrigger);
+    if (!trigger) {
+      const items = queryAllCombined(SELECTORS.modelMenuItems).filter(isElementVisible);
+      trigger = items.find((item) => matchesModelKeywords(item.textContent, ["思考程度", "thinking level"]));
+    }
+    if (!trigger) {
+      return { foundTrigger: false, error: null };
+    }
+
+    if (trigger.getAttribute("aria-expanded") !== "true") {
+      trigger.click();
+      await sleep(250);
+    }
+
+    const levelItems = queryAllCombined(SELECTORS.thinkingLevelItems).filter(isElementVisible);
+    const matched = levelItems.find((item) => matchesModelKeywords(item.textContent, levelKeywords));
+    if (!matched) {
+      await closeMenuIfOpen(picker);
+      return {
+        foundTrigger: true,
+        error: {
+          code: "MODEL_NOT_FOUND",
+          message: `Requested thinking_level "${thinkingLevelKey}" was not found in Gemini UI.`
         }
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      };
+    }
+
+    if (matched.getAttribute("aria-checked") !== "true") {
+      matched.click();
+      await sleep(250);
+    }
+    await closeMenuIfOpen(picker);
+    return { foundTrigger: true, error: null };
+  }
+
+  async function selectToolInPlusMenu(rawTool) {
+    const toolSpec = resolveToolSpec(rawTool);
+    if (!toolSpec) {
+      return null;
+    }
+
+    const activeChips = queryAllCombined(SELECTORS.activeToolChips).filter(isElementVisible);
+    if (activeChips.some((chip) => elementMatchesTool(chip, toolSpec))) {
+      return null;
+    }
+
+    const toolsBtn = queryFirstVisible(SELECTORS.toolsMenuTrigger);
+    if (!toolsBtn) {
+      return {
+        code: "MODEL_NOT_FOUND",
+        message: `Tools menu trigger not found while enabling tool "${rawTool}".`
+      };
+    }
+
+    toolsBtn.click();
+    await sleep(250);
+
+    const findMatchingMenuItem = () => {
+      const items = queryAllCombined(SELECTORS.modelMenuItems).filter(isElementVisible);
+      return items.find((item) => elementMatchesTool(item, toolSpec));
+    };
+
+    let matched = findMatchingMenuItem();
+    if (!matched) {
+      const submenuTriggers = queryAllCombined([
+        'gem-menu-item[aria-haspopup="menu"]',
+        '[role="menuitem"][aria-haspopup="menu"]'
+      ]).filter(isElementVisible);
+      const moreToolsTrigger =
+        submenuTriggers.find((item) => matchesModelKeywords(item.textContent, ["更多工具", "more tools"])) ||
+        submenuTriggers[submenuTriggers.length - 1];
+      if (moreToolsTrigger) {
+        moreToolsTrigger.click();
+        await sleep(300);
+        matched = findMatchingMenuItem();
       }
     }
 
-    return {
-      code: "MODEL_NOT_FOUND",
-      message: `Requested model/mode "${targetQuery}" was not found in Gemini UI.`
-    };
+    if (!matched) {
+      await closeMenuIfOpen(toolsBtn);
+      return {
+        code: "MODEL_NOT_FOUND",
+        message: `Requested tool "${rawTool}" was not found in Gemini UI.`
+      };
+    }
+
+    if (matched.getAttribute("aria-checked") !== "true") {
+      matched.click();
+      await sleep(250);
+    }
+    await closeMenuIfOpen(toolsBtn);
+    return null;
+  }
+
+  async function configureGeminiUI(payload = {}) {
+    const rawMode = typeof payload.mode === "string" ? payload.mode.trim().toLowerCase() : "";
+    const rawModel = typeof payload.model === "string" ? payload.model.trim() : "";
+    let rawThinking = typeof payload.thinking_level === "string" ? payload.thinking_level.trim() : "";
+    let rawTool = typeof payload.tool === "string" ? payload.tool.trim() : "";
+
+    if (rawMode === "deep_research" && !rawTool) {
+      rawTool = "deep_research";
+    }
+    const implicitThinking = rawMode === "thinking" && !rawThinking && !rawModel;
+    if (implicitThinking) {
+      rawThinking = "high";
+    }
+    const thinkingLevelKey = resolveThinkingLevelKey(rawThinking);
+
+    let targetTopMode = "";
+    const explicitTaskRequested = rawMode === "task" || rawMode === "tasks";
+    if (explicitTaskRequested) {
+      targetTopMode = "task";
+    } else if (
+      rawMode === "chat" ||
+      Boolean(rawTool) ||
+      Boolean(thinkingLevelKey) ||
+      resolveCanonicalModel(rawModel) === "auto"
+    ) {
+      targetTopMode = "chat";
+    }
+
+    const topModeErr = await selectTopModeIfNeeded(targetTopMode, explicitTaskRequested);
+    if (topModeErr) {
+      return topModeErr;
+    }
+
+    if (rawModel || thinkingLevelKey) {
+      const picker = queryFirstVisible(SELECTORS.modelPickerTrigger);
+      if (!picker) {
+        return {
+          code: "MODEL_NOT_FOUND",
+          message: `Model picker not found while configuring "${rawModel || thinkingLevelKey}".`
+        };
+      }
+
+      if (rawModel && rawModel.toLowerCase() !== "default") {
+        const keywords = expandKeywordsForQuery(rawModel);
+        const alreadyMatches = matchesModelKeywords(picker.textContent, keywords);
+        if (!alreadyMatches) {
+          picker.click();
+          await sleep(250);
+          const items = queryAllCombined(SELECTORS.modelMenuItems)
+            .filter((item) => isElementVisible(item) && !item.closest(".expand-content"));
+          const matched = items.find((item) => matchesModelKeywords(item.textContent, keywords));
+          if (!matched) {
+            await closeMenuIfOpen(picker);
+            return {
+              code: "MODEL_NOT_FOUND",
+              message: `Requested model "${rawModel}" was not found in Gemini UI.`
+            };
+          }
+          if (matched.getAttribute("aria-checked") !== "true") {
+            matched.click();
+            await sleep(250);
+          }
+        }
+      }
+
+      if (thinkingLevelKey) {
+        if (!isModelMenuOpen()) {
+          picker.click();
+          await sleep(250);
+        }
+        const tlRes = await selectThinkingLevelInOpenMenu(thinkingLevelKey, picker);
+        if (tlRes.error) {
+          return tlRes.error;
+        }
+        if (!tlRes.foundTrigger) {
+          if (implicitThinking) {
+            const legacyItems = queryAllCombined(SELECTORS.modelMenuItems)
+              .filter((item) => isElementVisible(item) && !item.closest(".expand-content"));
+            const legacyMatched = legacyItems.find((item) =>
+              matchesModelKeywords(item.textContent, expandKeywordsForQuery("thinking"))
+            );
+            if (legacyMatched) {
+              legacyMatched.click();
+              await sleep(250);
+            } else {
+              await closeMenuIfOpen(picker);
+              return {
+                code: "MODEL_NOT_FOUND",
+                message: 'Requested mode "thinking" was not found in Gemini UI.'
+              };
+            }
+          } else {
+            await closeMenuIfOpen(picker);
+            return {
+              code: "MODEL_NOT_FOUND",
+              message: `Thinking level selector not found for thinking_level "${thinkingLevelKey}".`
+            };
+          }
+        }
+      }
+
+      await closeMenuIfOpen(picker);
+    }
+
+    if (rawTool) {
+      const toolErr = await selectToolInPlusMenu(rawTool);
+      if (toolErr) {
+        return toolErr;
+      }
+    }
+
+    return null;
   }
 
   async function clickNewChatIfRequested(newChat) {
@@ -383,11 +721,20 @@
     document.execCommand("delete", false, null);
   }
 
-  function injectPromptText(inputEl, prompt) {
+  function readEditorText(inputEl) {
+    return (inputEl.value !== undefined ? inputEl.value : inputEl.textContent) || "";
+  }
+
+  async function injectPromptText(inputEl, prompt) {
     clearEditorDraft(inputEl);
     inputEl.focus();
 
+    if (prompt.trim().length === 0) {
+      return;
+    }
+
     // Primary strategy: synthetic plaintext ClipboardEvent('paste') via DataTransfer.
+    // Quill flushes paste mutations asynchronously, so poll briefly before falling back.
     let pasteWorked = false;
     try {
       const dt = new DataTransfer();
@@ -399,9 +746,16 @@
       });
       inputEl.dispatchEvent(pasteEvent);
 
-      const afterText = (inputEl.value !== undefined ? inputEl.value : inputEl.textContent) || "";
-      if (prompt.trim().length === 0 || afterText.trim().length > 0) {
-        pasteWorked = true;
+      const pasteDeadline = Date.now() + 200;
+      while (true) {
+        if (readEditorText(inputEl).trim().length > 0) {
+          pasteWorked = true;
+          break;
+        }
+        if (Date.now() >= pasteDeadline) {
+          break;
+        }
+        await sleep(20);
       }
     } catch {
       pasteWorked = false;
@@ -410,6 +764,7 @@
     // Fallback: chunked line-by-line insertText + Shift+Enter (never raw '\n' to insertText).
     if (!pasteWorked) {
       clearEditorDraft(inputEl);
+      inputEl.focus();
       const lines = prompt.replace(/\r\n/g, "\n").split("\n");
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
@@ -432,16 +787,8 @@
           inputEl.dispatchEvent(new KeyboardEvent("keyup", shiftEnterInit));
         }
       }
+      inputEl.dispatchEvent(new Event("input", { bubbles: true }));
     }
-
-    inputEl.dispatchEvent(
-      new InputEvent("input", {
-        bubbles: true,
-        cancelable: true,
-        inputType: "insertFromPaste",
-        data: prompt
-      })
-    );
   }
 
   async function waitAndClickSend() {
@@ -924,9 +1271,9 @@
 
     try {
       await clickNewChatIfRequested(Boolean(payload.new_chat));
-      const modelErr = await selectModelOrMode(payload.model, payload.mode);
-      if (modelErr) {
-        return { ok: false, error: modelErr };
+      const uiErr = await configureGeminiUI(payload);
+      if (uiErr) {
+        return { ok: false, error: uiErr };
       }
 
       const inputEl = queryFirstVisible(SELECTORS.inputBox);
@@ -941,7 +1288,7 @@
       }
 
       const preSendTurnCount = getModelTurns().length;
-      injectPromptText(inputEl, prompt);
+      await injectPromptText(inputEl, prompt);
       await waitAndClickSend();
 
       startGenerationMonitor({

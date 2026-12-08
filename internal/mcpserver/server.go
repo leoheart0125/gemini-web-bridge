@@ -15,7 +15,7 @@ import (
 
 const (
 	ServerName    = "gemini-web-bridge"
-	ServerVersion = "0.1.0"
+	ServerVersion = "0.2.0"
 
 	DefaultStreamKeepAlive = 15 * time.Second
 	DefaultSessionTimeout  = 30 * time.Minute
@@ -29,20 +29,26 @@ type StatusInput struct {
 
 // ChatInput is the input schema for gemini_chat.
 type ChatInput struct {
-	Prompt     string `json:"prompt" jsonschema:"Prompt text to send to Gemini web UI (supports multiline and code blocks)"`
-	NewChat    bool   `json:"new_chat,omitempty" jsonschema:"Start a new conversation before sending the prompt"`
-	Model      string `json:"model,omitempty" jsonschema:"Optional model or mode keyword (e.g. Flash, Pro, Thinking)"`
-	TimeoutSec int    `json:"timeout_sec,omitempty" jsonschema:"Maximum wait time in seconds (default 120, suggested 10-300)"`
-	TabID      int    `json:"tab_id,omitempty" jsonschema:"Optional target Gemini tab ID (reserved)"`
+	Prompt        string `json:"prompt" jsonschema:"Prompt text to send to Gemini web UI (supports multiline and code blocks)"`
+	NewChat       bool   `json:"new_chat,omitempty" jsonschema:"Start a new conversation before sending the prompt"`
+	Model         string `json:"model,omitempty" jsonschema:"Optional model keyword (e.g. Auto, Hydrogen, Neon, Carbon, Flash, Pro)"`
+	Mode          string `json:"mode,omitempty" jsonschema:"Optional top-level Gemini UI mode: chat (default) or task"`
+	ThinkingLevel string `json:"thinking_level,omitempty" jsonschema:"Optional thinking effort level in Chat mode: low, medium, or high"`
+	Tool          string `json:"tool,omitempty" jsonschema:"Optional Gemini + tool to enable in Chat mode: deep_research, canvas, google_search, guided_learning, create_image, create_video, create_music"`
+	TimeoutSec    int    `json:"timeout_sec,omitempty" jsonschema:"Maximum wait time in seconds (default 120, suggested 10-300)"`
+	TabID         int    `json:"tab_id,omitempty" jsonschema:"Optional target Gemini tab ID (reserved)"`
 }
 
 // StartTaskInput is the input schema for gemini_start_task.
 type StartTaskInput struct {
-	Prompt      string `json:"prompt" jsonschema:"Prompt text for the long-running task"`
-	Mode        string `json:"mode,omitempty" jsonschema:"Optional Gemini mode: deep_research, thinking, or default"`
-	NewChat     *bool  `json:"new_chat,omitempty" jsonschema:"Start a new conversation before sending (default true)"`
-	AutoConfirm *bool  `json:"auto_confirm,omitempty" jsonschema:"Automatically click Start research if Deep Research presents a plan (default true)"`
-	TabID       int    `json:"tab_id,omitempty" jsonschema:"Optional target Gemini tab ID (reserved)"`
+	Prompt        string `json:"prompt" jsonschema:"Prompt text for the long-running task"`
+	Mode          string `json:"mode,omitempty" jsonschema:"Optional Gemini mode: deep_research, task, thinking, chat, or default"`
+	Model         string `json:"model,omitempty" jsonschema:"Optional model keyword (e.g. Auto, Hydrogen, Neon, Carbon)"`
+	ThinkingLevel string `json:"thinking_level,omitempty" jsonschema:"Optional thinking effort level in Chat mode: low, medium, or high"`
+	Tool          string `json:"tool,omitempty" jsonschema:"Optional Gemini + tool to enable in Chat mode (e.g. deep_research, canvas, guided_learning)"`
+	NewChat       *bool  `json:"new_chat,omitempty" jsonschema:"Start a new conversation before sending (default true)"`
+	AutoConfirm   *bool  `json:"auto_confirm,omitempty" jsonschema:"Automatically click Start research if Deep Research presents a plan (default true)"`
+	TabID         int    `json:"tab_id,omitempty" jsonschema:"Optional target Gemini tab ID (reserved)"`
 }
 
 // GetTaskInput is the input schema for gemini_get_task.
@@ -128,10 +134,13 @@ func NewServer(h *hub.Hub, logger *slog.Logger) *mcp.Server {
 		}
 
 		res, err := h.Chat(ctx, protocol.ChatSendPayload{
-			TabID:   in.TabID,
-			Prompt:  in.Prompt,
-			NewChat: in.NewChat,
-			Model:   in.Model,
+			TabID:         in.TabID,
+			Prompt:        in.Prompt,
+			NewChat:       in.NewChat,
+			Model:         in.Model,
+			Mode:          in.Mode,
+			ThinkingLevel: in.ThinkingLevel,
+			Tool:          in.Tool,
 		}, time.Duration(timeoutSec)*time.Second, onProgress)
 		if err != nil {
 			return nil, hub.ChatResult{}, err
@@ -156,11 +165,14 @@ func NewServer(h *hub.Hub, logger *slog.Logger) *mcp.Server {
 		}
 
 		res, err := h.StartTask(ctx, protocol.ChatSendPayload{
-			TabID:       in.TabID,
-			Prompt:      in.Prompt,
-			Mode:        in.Mode,
-			NewChat:     newChat,
-			AutoConfirm: &autoConfirm,
+			TabID:         in.TabID,
+			Prompt:        in.Prompt,
+			Model:         in.Model,
+			Mode:          in.Mode,
+			ThinkingLevel: in.ThinkingLevel,
+			Tool:          in.Tool,
+			NewChat:       newChat,
+			AutoConfirm:   &autoConfirm,
 		})
 		if err != nil {
 			return nil, hub.StartTaskResult{}, err

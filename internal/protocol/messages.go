@@ -186,14 +186,16 @@ type StatusGetResponse struct {
 
 // ChatSendPayload is sent by Go Hub to start a prompt generation in Gemini.
 type ChatSendPayload struct {
-	TabID       int    `json:"tab_id,omitempty"`
-	TaskID      string `json:"task_id,omitempty"`
-	Prompt      string `json:"prompt"`
-	NewChat     bool   `json:"new_chat,omitempty"`
-	Model       string `json:"model,omitempty"`
-	Mode        string `json:"mode,omitempty"`
-	AutoConfirm *bool  `json:"auto_confirm,omitempty"`
-	TimeoutMS   int64  `json:"timeout_ms,omitempty"`
+	TabID         int    `json:"tab_id,omitempty"`
+	TaskID        string `json:"task_id,omitempty"`
+	Prompt        string `json:"prompt"`
+	NewChat       bool   `json:"new_chat,omitempty"`
+	Model         string `json:"model,omitempty"`
+	Mode          string `json:"mode,omitempty"`
+	ThinkingLevel string `json:"thinking_level,omitempty"`
+	Tool          string `json:"tool,omitempty"`
+	AutoConfirm   *bool  `json:"auto_confirm,omitempty"`
+	TimeoutMS     int64  `json:"timeout_ms,omitempty"`
 }
 
 // ChatSendAck is the immediate ACK response returned by the Extension upon dispatching chat.send.

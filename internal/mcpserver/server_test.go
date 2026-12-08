@@ -296,3 +296,102 @@ func TestCrossOriginProtectionRejectsBrowserCrossOriginPost(t *testing.T) {
 		t.Fatalf("expected 403 Forbidden from CrossOriginProtection, got %d", resp.StatusCode)
 	}
 }
+
+func TestChatSendForwardsModeModelThinkingLevelAndTool(t *testing.T) {
+	h := hub.New(hub.Options{
+		Token:          "mcp-forward-token",
+		OriginPatterns: []string{"chrome-extension://" + config.DefaultExtensionID},
+	})
+	defer h.Close()
+
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", NewHTTPHandler(h, nil))
+	mux.HandleFunc("/ws", h.ServeWS)
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	var mu sync.Mutex
+	var captured []protocol.ChatSendPayload
+
+	wsEndpoint := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws"
+	extConn := connectMockExtension(t, ctx, wsEndpoint, "mcp-forward-token", func(env protocol.Envelope, send func(protocol.Envelope)) {
+		if env.Action != protocol.ActionChatSend {
+			return
+		}
+		var p protocol.ChatSendPayload
+		_ = env.DecodePayload(&p)
+		mu.Lock()
+		captured = append(captured, p)
+		mu.Unlock()
+
+		ack, _ := protocol.NewEnvelope(env.ID, protocol.TypeResponse, env.Action, protocol.ChatSendAck{Accepted: true, TabID: 101}, nil)
+		send(ack)
+
+		go func() {
+			time.Sleep(10 * time.Millisecond)
+			done, _ := protocol.NewEnvelope(env.ID, protocol.TypeEvent, protocol.ActionTaskCompleted, protocol.TaskCompletedPayload{
+				RequestID:       env.ID,
+				TaskID:          p.TaskID,
+				TabID:           101,
+				Reply:           "ok",
+				ConversationURL: "https://gemini.google.com/app/c2",
+				DurationMS:      10,
+			}, nil)
+			send(done)
+		}()
+	})
+	defer extConn.CloseNow()
+
+	client := mcp.NewClient(&mcp.Implementation{Name: "test-agy", Version: "1.0.0"}, nil)
+	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+		Endpoint:   srv.URL + "/mcp",
+		HTTPClient: srv.Client(),
+	}, nil)
+	if err != nil {
+		t.Fatalf("MCP client connect failed: %v", err)
+	}
+	defer session.Close()
+
+	chatCall, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "gemini_chat",
+		Arguments: map[string]any{
+			"prompt":         "Use canvas",
+			"model":          "Neon",
+			"mode":           "chat",
+			"thinking_level": "high",
+			"tool":           "canvas",
+		},
+	})
+	if err != nil || chatCall.IsError {
+		t.Fatalf("gemini_chat failed: err=%v res=%+v", err, chatCall)
+	}
+
+	startCall, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "gemini_start_task",
+		Arguments: map[string]any{
+			"prompt":         "Research topic",
+			"mode":           "chat",
+			"model":          "Hydrogen",
+			"thinking_level": "medium",
+			"tool":           "deep_research",
+		},
+	})
+	if err != nil || startCall.IsError {
+		t.Fatalf("gemini_start_task failed: err=%v res=%+v", err, startCall)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(captured) != 2 {
+		t.Fatalf("expected 2 captured chat.send payloads, got %d", len(captured))
+	}
+	if captured[0].Model != "Neon" || captured[0].Mode != "chat" || captured[0].ThinkingLevel != "high" || captured[0].Tool != "canvas" {
+		t.Fatalf("gemini_chat payload mismatch: %+v", captured[0])
+	}
+	if captured[1].Model != "Hydrogen" || captured[1].Mode != "chat" || captured[1].ThinkingLevel != "medium" || captured[1].Tool != "deep_research" {
+		t.Fatalf("gemini_start_task payload mismatch: %+v", captured[1])
+	}
+}
