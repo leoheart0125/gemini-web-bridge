@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Gemini Web Bridge",
+  "version": "0.1.0",
+  "description": "Local bridge between Chrome Gemini Web UI and the gemini-web-bridge Go MCP daemon.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiCSVj/UpDmH+VVsb2V2ICj1VauBdhmJV9+ZABVP6FuMdNx9LyDcLJo4nuBTik0QanfzLOIsbq5fFzj0mNFlakwjeRMUP6Q93M68CfUgGKop2o0OCCxPS2QyCxnDXJFu3tMx7E3XuHEyKDcAbQwK3fk+jnNGZGDY1NSeogwBbgJMDmaNSW4hoKX4+w4je8D5VBZ2rNLmNGzoAWilSGY4TttA+vkEzVgOp3Ob+C23wh2pJU0e0oVNAc/EvvuXVTDy9QWmhfqJSztP9Dxv6LOMBEQQoL0Qa71wOacs9cZ04+HLS8vdADrvLTpruUrfC/4eUrZ/0vzRXkzfiMREtw0Q94wIDAQAB",
+  "permissions": [
+    "tabs",
+    "storage",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Gemini Web Bridge"
+  }
+}

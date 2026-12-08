@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version label (used when not triggered by a tag)'
+        required: false
+        default: 'dev'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run Go tests with race detector
+        run: go test -count=1 -race ./...
+
+      - name: Check Chrome Extension JS syntax
+        run: node --check extension/background.js && node --check extension/content.js && node --check extension/popup.js
+
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build and package release archives
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="${INPUT_VERSION:-dev}"
+          fi
+
+          rm -rf dist
+          mkdir -p dist
+
+          TARGETS=(
+            "darwin/arm64"
+            "darwin/amd64"
+            "linux/amd64"
+            "linux/arm64"
+            "windows/amd64"
+          )
+
+          for target in "${TARGETS[@]}"; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            PKG_NAME="gemini-web-bridge_${VERSION}_${GOOS}_${GOARCH}"
+            PKG_DIR="dist/${PKG_NAME}"
+            BIN_NAME="gemini-web-bridge"
+            if [[ "${GOOS}" == "windows" ]]; then
+              BIN_NAME="gemini-web-bridge.exe"
+            fi
+
+            mkdir -p "${PKG_DIR}/bin"
+            CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+              go build -trimpath -ldflags="-s -w" -o "${PKG_DIR}/bin/${BIN_NAME}" ./cmd/bridge
+
+            cp -R extension "${PKG_DIR}/"
+            find "${PKG_DIR}/extension" -name '.DS_Store' -delete
+            cp deploy/mcp_config.example.json "${PKG_DIR}/"
+            cp README.md "${PKG_DIR}/"
+
+            if [[ "${GOOS}" == "darwin" ]]; then
+              mkdir -p "${PKG_DIR}/deploy"
+              cp deploy/local.gemini-web-bridge.plist "${PKG_DIR}/deploy/"
+              cp -p deploy/install-launchd.sh "${PKG_DIR}/deploy/"
+              cp -p deploy/uninstall-launchd.sh "${PKG_DIR}/deploy/"
+              chmod +x "${PKG_DIR}/deploy/install-launchd.sh" "${PKG_DIR}/deploy/uninstall-launchd.sh"
+            fi
+
+            (cd dist && zip -rq "${PKG_NAME}.zip" "${PKG_NAME}")
+            rm -rf "${PKG_DIR}"
+          done
+
+          (cd dist && sha256sum *.zip > checksums.txt)
+          ls -lh dist
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.zip
+            dist/checksums.txt
+          body: |
+            ## 安裝與 macOS Gatekeeper 說明
+
+            下載對應平台的 `.zip` 壓縮檔（`darwin_arm64` / `darwin_amd64` / `linux_amd64` / `linux_arm64` / `windows_amd64`）並解壓縮即可使用，無需安裝 Go。
+
+            ### macOS 首次執行解除 Quarantine 限制
+            若 macOS 出現「無法開啟，因為無法驗證開發者」等 Gatekeeper 提示，請於解壓縮目錄執行：
+            ```bash
+            xattr -dr com.apple.quarantine ./bin/gemini-web-bridge
+            ```
+            或直接執行 macOS 一鍵安裝背景常駐腳本（內建自動清除 quarantine 屬性）：
+            ```bash
+            ./deploy/install-launchd.sh
+            ```

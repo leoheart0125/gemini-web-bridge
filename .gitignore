@@ -1,0 +1,9 @@
+/bin/
+/dist/
+*.zip
+*.tar.gz
+.DS_Store
+*.log
+coverage.out
+.idea/
+.vscode/

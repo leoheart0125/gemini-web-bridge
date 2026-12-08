@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini Web Bridge</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      width: 360px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    h1 {
+      margin: 0 0 10px 0;
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .version {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .status-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .value {
+      font-weight: 500;
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+
+    .dot.connected { background: var(--ok); }
+    .dot.authenticating, .dot.connecting, .dot.reconnecting, .dot.token_required { background: var(--warn); }
+    .dot.auth_error, .dot.disconnected { background: var(--err); }
+
+    .error-banner {
+      display: none;
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--err);
+      border: 1px solid var(--err);
+      word-break: break-word;
+    }
+
+    .field {
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button:hover:not(.primary) {
+      border-color: var(--accent);
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+
+    #testOutput {
+      display: none;
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 140px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    <span>Gemini Web Bridge</span>
+    <span id="extVersion" class="version">v0.1.0</span>
+  </h1>
+
+  <div class="card">
+    <div class="status-row">
+      <span class="label">WebSocket</span>
+      <span class="badge">
+        <span id="wsDot" class="dot"></span>
+        <span id="wsStatusText">Loading...</span>
+      </span>
+    </div>
+    <div class="status-row">
+      <span class="label">Target Tab</span>
+      <span id="targetTabText" class="value mono">-</span>
+    </div>
+    <div class="status-row">
+      <span class="label">Tab Lock</span>
+      <span id="lockStateText" class="value mono">IDLE</span>
+    </div>
+    <div class="status-row">
+      <span class="label">Extension ID</span>
+      <span id="extIdText" class="value mono">-</span>
+    </div>
+    <div id="errorBanner" class="error-banner"></div>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <label for="serverUrlInput">Go Bridge Server URL</label>
+      <input id="serverUrlInput" type="text" placeholder="ws://127.0.0.1:18765/ws" />
+    </div>
+    <div class="field">
+      <label for="sharedTokenInput">Shared Token (~/.config/gemini-web-bridge/token)</label>
+      <input id="sharedTokenInput" type="password" placeholder="Paste bridge token" />
+    </div>
+    <div class="btn-row">
+      <button id="saveBtn" class="primary" type="button">Save &amp; Reconnect</button>
+    </div>
+    <div class="btn-row">
+      <button id="reconnectBtn" type="button">Reconnect</button>
+      <button id="testStatusBtn" type="button">Test Status</button>
+    </div>
+    <pre id="testOutput" class="mono"></pre>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
