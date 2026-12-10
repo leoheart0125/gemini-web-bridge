@@ -15,7 +15,7 @@ import (
 
 const (
 	ServerName    = "gemini-web-bridge"
-	ServerVersion = "0.2.1"
+	ServerVersion = "0.2.2"
 
 	DefaultStreamKeepAlive = 15 * time.Second
 	DefaultSessionTimeout  = 30 * time.Minute

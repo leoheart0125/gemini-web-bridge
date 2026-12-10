@@ -30,7 +30,7 @@
   function renderStatus(status, { updateInputs = false } = {}) {
     if (!status) return;
 
-    elements.extVersion.textContent = `v${status.extensionVersion || "0.2.1"}`;
+    elements.extVersion.textContent = `v${status.extensionVersion || "0.2.2"}`;
     elements.extIdText.textContent = status.extensionId || chrome.runtime.id;
     elements.extIdText.title = status.extensionId || chrome.runtime.id;
 
